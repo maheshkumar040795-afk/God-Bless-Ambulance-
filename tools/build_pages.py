@@ -201,6 +201,24 @@ def map_block(query, label):
             % (esc(label), esc(src), esc(link)))
 
 
+# ---------------------------------------------------------------- districts / towns
+# district name in tools/tn_towns.json -> Tamil Nadu city page key (None = no city page; a district hub page is made)
+DIST_CITY = {"Kancheepuram": "Kanchipuram", "Kanniyakumari": "Nagercoil", "Nilgiris": "Ooty", "Trichy": "Trichy",
+             "Viluppuram": "Villupuram", "Chengalpattu": None}
+# nearest big referral city for specialist care, per district
+REFERRAL = {"Ariyalur": "Trichy", "Perambalur": "Trichy", "Pudukkottai": "Trichy", "Karur": "Trichy", "Trichy": "Chennai",
+            "Namakkal": "Salem", "Dharmapuri": "Salem", "Krishnagiri": "Salem", "Salem": "Chennai", "Kallakurichi": "Salem",
+            "Theni": "Madurai", "Sivaganga": "Madurai", "Ramanathapuram": "Madurai", "Virudhunagar": "Madurai",
+            "Dindigul": "Madurai", "Madurai": "Chennai", "Tenkasi": "Tirunelveli", "Thoothukudi": "Tirunelveli",
+            "Kanniyakumari": "Tirunelveli", "Tirunelveli": "Madurai", "Tiruvarur": "Thanjavur", "Nagapattinam": "Thanjavur",
+            "Mayiladuthurai": "Thanjavur", "Thanjavur": "Trichy", "Cuddalore": "Chennai", "Viluppuram": "Chennai",
+            "Tiruvannamalai": "Vellore", "Ranipet": "Vellore", "Tirupathur": "Vellore", "Vellore": "Chennai",
+            "Erode": "Coimbatore", "Tiruppur": "Coimbatore", "Nilgiris": "Coimbatore", "Coimbatore": "Chennai",
+            "Chengalpattu": "Chennai", "Kancheepuram": "Chennai"}
+DIST_CHENNAI_AREAS = {"Chengalpattu": ["Chengalpattu", "Tambaram", "Pallavaram", "Chromepet", "Guduvanchery", "Maraimalai Nagar",
+                                       "Singaperumalkoil", "Kelambakkam", "Urapakkam", "Perungalathur", "Vandalur", "Kovalam"]}
+CITY_TOWNS = {}
+
 # ---------------------------------------------------------------- locations
 ZONES = ["Thiruvottiyur", "Manali", "Madhavaram", "Tondiarpet", "Royapuram", "Thiru-Vi-Ka Nagar", "Ambattur", "Anna Nagar",
          "Teynampet", "Kodambakkam", "Valasaravakkam", "Alandur", "Adyar", "Perungudi", "Sholinganallur"]
@@ -278,7 +296,8 @@ def build_locations(src, chennai, tn, area_url, by_area, hosp, photo_url):
 
     def card(rdir, a, badge=""):
         tops = top_names(rdir, a)
-        q = (a + " " + " ".join(h["name"] for h in by_area.get((rdir, a), []))).lower()
+        q = (a + " " + " ".join(h["name"] for h in by_area.get((rdir, a), [])) + " "
+             + " ".join(x for x, _ in CITY_TOWNS.get(a, []) if rdir == "tamil-nadu")).lower()
         return ('<a class="lc" href="%s" data-q="%s"><span class="lc-h"><span class="lc-pin">%s</span><b>%s</b>%s</span>'
                 '<span class="lc-n">%d hospitals</span><span class="lc-t">%s</span><span class="lc-go">View hospitals &rarr;</span></a>'
                 % (area_url[(rdir, a)], esc(q), PIN, esc(a), ('<i>%s</i>' % badge) if badge else "", cnt(rdir, a),
@@ -464,6 +483,35 @@ def build():
                     neigh.setdefault((h["rdir"], a), {}).setdefault(b, 0)
                     neigh[(h["rdir"], a)][b] += 1
 
+    # ---- towns from tools/tn_towns.json (district -> towns), placed under the district's city page
+    with open(os.path.join(ROOT, "tools", "tn_towns.json"), encoding="utf-8") as f:
+        towns = json.load(f)
+    town_url = {}
+    city_towns = {}
+    for dist, lst in towns.items():
+        city = DIST_CITY.get(dist, dist)
+        parent = area_url.get(("tamil-nadu", city)) or "/tamil-nadu/%s/" % slug(dist)
+        city_towns[city or dist] = [(t, None) for t in lst]
+        for t in lst:
+            base = parent + slug(re.sub(r"\s*\(.*?\)", "", t))
+            u, i = base + "/", 2
+            while u in used:
+                u = "%s-town-%d/" % (base, i) if i > 2 else base + "-town/"
+                i += 1
+            used.add(u)
+            town_url[(dist, t)] = u
+        city_towns[city or dist] = [(t, town_url[(dist, t)]) for t in lst]
+    global CITY_TOWNS
+    CITY_TOWNS = city_towns
+
+    def towns_html(area):
+        lst = city_towns.get(area)
+        if not lst:
+            return ""
+        dist = next(d for d in towns if (DIST_CITY.get(d, d) or d) == area)
+        return ('<section class="card"><h2>Towns we serve in %s district</h2><div class="chips">%s</div></section>'
+                % (esc(dist), "".join('<a href="%s">%s</a>' % (esc(u), esc(re.sub(r"\s*\(.*?\)", "", t))) for t, u in lst)))
+
     def photo_url(name):
         p = padma.get(name)
         if not p:
@@ -518,6 +566,7 @@ def build():
                     f'<a class="btn ghost" href="/#booking">Book online</a></div></section>'
                     f'<section class="card"><h2>About our service in {esc(area)}</h2><ul class="facts">{"".join(facts)}</ul></section>'
                     f'<section class="card"><h2>Hospitals in and around {esc(area)}</h2><ul class="list">{hl}</ul></section>'
+                    + towns_html(area)
                     + services_html(area) + map_block(place + ", Tamil Nadu", "%s on the map" % area) + nb_html + faq_html(faqs))
             ld = [business_ld(area, rname), crumb_ld(crumbs), faq_ld(faqs)]
             write(path, page(path, title, desc, body, ld, crumbs, "Hello, I need an ambulance in %s." % place))
@@ -571,10 +620,93 @@ def build():
         write(path, page(path, title, desc, body, ld, crumbs, "Hello, I need an ambulance to/from %s, %s." % (n, area)))
         urls.append((SITE + path, "0.6"))
 
+    # ---- town pages
+    hq_name = {d: (DIST_CITY.get(d, d) or d) for d in towns}
+
+    def hosp_links(rdir, a, k):
+        hs = sorted(by_area.get((rdir, a), []), key=lambda h: (not re.search(r"Government|Govt|Medical College", h["name"]), h["home"] != a, h["name"]))
+        return hs[:k]
+
+    for dist, lst in towns.items():
+        city = DIST_CITY.get(dist, dist)
+        hq = city if city else "Chengalpattu"
+        hq_rdir = "tamil-nadu" if city else "chennai"
+        hq_url = area_url.get((hq_rdir, hq))
+        ref = REFERRAL.get(dist, "Chennai")
+        ref_key = ref if ("tamil-nadu", ref) in area_url else None
+        hq_h = hosp_links(hq_rdir, hq, 8)
+        ref_h = hosp_links("tamil-nadu", ref_key, 4) if ref_key else []
+        district_label = "%s district" % (dist if dist != "Nilgiris" else "The Nilgiris")
+        for t in lst:
+            path = town_url[(dist, t)]
+            tname = re.sub(r"\s*\(.*?\)", "", t)
+            alt = (re.search(r"\((.*?)\)", t) or [None, ""])[1]
+            place = "%s, %s" % (tname, district_label)
+            title = "Ambulance Service in %s, %s | 24/7 | God Bless" % (tname, dist if dist != "Nilgiris" else "Nilgiris")
+            desc = ("24/7 ambulance service in %s%s, %s. ICU, ALS, BLS and freezer box ambulances, transfers to %s and %s hospitals. Call %s."
+                    % (tname, " (%s)" % alt if alt else "", district_label, hq, ref, PHONE_DISPLAY))
+            intro = pick(dist + t, [
+                "Need an ambulance in %s? God Bless Ambulance sends ICU, ALS and BLS ambulances anywhere in %s, day and night, and transfers patients to hospitals in %s, %s and Chennai." % (tname, district_label, hq, ref),
+                "God Bless Ambulance covers %s and the surrounding villages of %s. Call once for an emergency pickup, a discharge or a long-distance transfer to %s or Chennai." % (tname, district_label, ref),
+                "From %s to the nearest hospital or to a specialist hospital in %s or Chennai, God Bless Ambulance runs 24/7 with trained staff and oxygen on board." % (tname, ref),
+            ])
+            facts = ['<li><b>Town</b>%s%s</li>' % (esc(tname), (" (also called %s)" % esc(alt)) if alt else ""),
+                     '<li><b>District</b>%s</li>' % esc(district_label),
+                     '<li><b>District headquarters</b><a href="%s">%s</a></li>' % (esc(hq_url), esc(hq)) if hq_url else "",
+                     '<li><b>Nearest major hospital city</b>%s</li>' % ('<a href="%s">%s</a>' % (esc(area_url[("tamil-nadu", ref_key)]), esc(ref)) if ref_key else esc(ref)),
+                     '<li><b>Availability</b>24 hours, 7 days a week</li>']
+            hl = "".join('<li><a href="%s">%s</a><small>%s</small></li>' % (esc(h["url"]), esc(h["name"]), esc(h["addr"])) for h in hq_h)
+            rl = "".join('<li><a href="%s">%s</a><small>%s</small></li>' % (esc(h["url"]), esc(h["name"]), esc(h["addr"])) for h in ref_h if h not in hq_h)
+            others = [o for o in lst if o != t]
+            chips = "".join('<a href="%s">%s</a>' % (esc(town_url[(dist, o)]), esc(re.sub(r"\s*\(.*?\)", "", o))) for o in others)
+            faqs = [
+                ("How do I book an ambulance in %s?" % tname,
+                 "Call %s or WhatsApp us with the pickup address in %s. We confirm the ambulance type and send the nearest available vehicle." % (PHONE_DISPLAY, tname)),
+                ("Can you take a patient from %s to %s or Chennai?" % (tname, ref),
+                 "Yes. We do long-distance and hospital-to-hospital transfers from %s to %s, %s, Chennai and other cities, including ICU transfers with a ventilator." % (tname, hq, ref)),
+                ("Do you have a freezer box ambulance in %s?" % tname,
+                 "Yes. Mortuary vans with a freezer box are available for %s and the rest of %s." % (tname, district_label)),
+                ("Is the ambulance service in %s available at night?" % tname,
+                 "Yes. God Bless Ambulance works 24 hours a day, including nights, Sundays and holidays."),
+            ]
+            crumbs = [("Home", "/"), ("Tamil Nadu", "/tamil-nadu/"), (hq, hq_url or "/tamil-nadu/%s/" % slug(dist)), (tname, None)]
+            body = (f'<section class="hero"><h1>Ambulance Service in {esc(tname)}</h1><p>{esc(intro)}</p>'
+                    f'<div class="acts"><a class="btn ghost" href="tel:{PHONE}">&#128222; Call {PHONE_DISPLAY}</a>'
+                    f'<a class="btn green" href="https://wa.me/{WA}?text={quote("I need an ambulance in " + tname + ", " + district_label)}">WhatsApp</a>'
+                    f'<a class="btn ghost" href="/#booking">Book online</a></div></section>'
+                    f'<section class="card"><h2>About our service in {esc(tname)}</h2><ul class="facts">{"".join(facts)}</ul></section>'
+                    + (f'<section class="card"><h2>Hospitals in {esc(hq)} for patients from {esc(tname)}</h2><ul class="list">{hl}</ul>'
+                       + (f'<p><a href="{esc(hq_url)}">All hospitals in {esc(hq)} &rarr;</a></p>' if hq_url else "") + '</section>' if hl else "")
+                    + (f'<section class="card"><h2>Specialist hospitals in {esc(ref)}</h2><ul class="list">{rl}</ul></section>' if rl else "")
+                    + services_html(tname) + map_block("%s, %s, Tamil Nadu" % (tname, dist), "%s on the map" % tname)
+                    + (f'<section class="card"><h2>Other towns we serve in {esc(district_label)}</h2><div class="chips">{chips}</div></section>' if chips else "")
+                    + faq_html(faqs))
+            ld = [business_ld(tname, "Tamil Nadu"), crumb_ld(crumbs), faq_ld(faqs)]
+            write(path, page(path, title, desc, body, ld, crumbs, "Hello, I need an ambulance in %s, %s." % (tname, district_label)))
+            urls.append((SITE + path, "0.7"))
+
+    # Chengalpattu district hub (its towns have no Tamil Nadu city page of their own)
+    for dist in towns:
+        if DIST_CITY.get(dist, dist) is None:
+            path = "/tamil-nadu/%s/" % slug(dist)
+            chips = "".join('<a href="%s">%s</a>' % (esc(town_url[(dist, t)]), esc(re.sub(r"\s*\(.*?\)", "", t))) for t in towns[dist])
+            near = "".join('<a href="%s">%s</a>' % (esc(area_url[("chennai", a)]), esc(a)) for a in DIST_CHENNAI_AREAS.get(dist, []) if ("chennai", a) in area_url)
+            crumbs = [("Home", "/"), ("Tamil Nadu", "/tamil-nadu/"), ("%s District" % dist, None)]
+            body = (f'<section class="hero"><h1>Ambulance Service in {esc(dist)} District</h1><p>24/7 ICU, ALS, BLS and freezer box ambulances across {esc(dist)} district, with transfers to Chennai hospitals.</p>'
+                    f'<div class="acts"><a class="btn ghost" href="tel:{PHONE}">&#128222; Call {PHONE_DISPLAY}</a></div></section>'
+                    f'<section class="card"><h2>Towns we serve in {esc(dist)} district</h2><div class="chips">{chips}</div></section>'
+                    + (f'<section class="card"><h2>{esc(dist)} district areas with hospital lists</h2><div class="chips">{near}</div></section>' if near else ""))
+            write(path, page(path, "Ambulance Service in %s District | God Bless Ambulance" % dist,
+                             "24/7 ambulance service in every town of %s district. Call %s." % (dist, PHONE_DISPLAY), body, [crumb_ld(crumbs)], crumbs,
+                             "Hello, I need an ambulance in %s district." % dist))
+            urls.append((SITE + path, "0.8"))
+
     # ---- hubs
     for rdir, rname, data in regions:
         path = "/%s/" % rdir
         chips = "".join('<a href="%s">%s</a>' % (esc(area_url[(rdir, a)]), esc(a)) for a in sorted(data))
+        if rdir == "tamil-nadu":
+            chips += "".join('<a href="/tamil-nadu/%s/">%s District</a>' % (slug(d), esc(d)) for d in towns if DIST_CITY.get(d, d) is None)
         title = ("Ambulance Service in All Chennai Areas | God Bless Ambulance" if rdir == "chennai"
                  else "Ambulance Service Across Tamil Nadu | God Bless Ambulance")
         desc = ("24/7 ICU, ALS and BLS ambulance service in %d %s. Pick your area to see hospitals near you. Call %s."
