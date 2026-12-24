@@ -219,6 +219,13 @@ DIST_CHENNAI_AREAS = {"Chengalpattu": ["Chengalpattu", "Tambaram", "Pallavaram",
                                        "Singaperumalkoil", "Kelambakkam", "Urapakkam", "Perungalathur", "Vandalur", "Kovalam"]}
 CITY_TOWNS = {}
 STATE_SUMMARY = []
+# districts shown as chips on the home page
+TOP_STATE = {"kerala": ["Thiruvananthapuram", "Ernakulam", "Kozhikode", "Thrissur", "Alappuzha", "Palakkad", "Kollam", "Kannur"],
+             "karnataka": ["Bengaluru Urban", "Mysuru", "Dakshina Kannada", "Belagavi", "Dharwad", "Ballari", "Kolar", "Tumakuru"],
+             "andhra-pradesh": ["Visakhapatnam", "NTR", "Tirupati", "Guntur", "Sri Potti Sriramulu Nellore", "Kurnool", "Chittoor", "Kakinada"],
+             "telangana": ["Hyderabad", "Warangal", "Karimnagar", "Nizamabad", "Khammam", "Rangareddy", "Nalgonda", "Sangareddy"]}
+TOP_LABEL = {"Ernakulam": "Kochi (Ernakulam)", "Bengaluru Urban": "Bengaluru", "Dakshina Kannada": "Mangaluru", "Dharwad": "Hubballi-Dharwad",
+             "NTR": "Vijayawada (NTR)", "Sri Potti Sriramulu Nellore": "Nellore"}
 
 # ---------------------------------------------------------------- locations
 ZONES = ["Thiruvottiyur", "Manali", "Madhavaram", "Tondiarpet", "Royapuram", "Thiru-Vi-Ka Nagar", "Ambattur", "Anna Nagar",
@@ -242,7 +249,7 @@ HOME_LOC_CSS = """
 .gbl-panels{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 .gbl-panel{background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:24px}
 .gbl-panel h3{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 6px;font-family:"Oswald",sans-serif;font-size:22px;color:#fff;font-weight:600}
-.gbl-panel h3 small{font-family:"Inter",sans-serif;font-size:11px;font-weight:800;letter-spacing:1.5px;color:#fc8181;background:rgba(229,62,62,.15);border:1px solid rgba(229,62,62,.35);padding:4px 10px;border-radius:999px}
+.gbl-panel h3 small{font-family:"Inter",sans-serif;font-size:11px;font-weight:800;letter-spacing:1.5px;white-space:nowrap;color:#fc8181;background:rgba(229,62,62,.15);border:1px solid rgba(229,62,62,.35);padding:4px 10px;border-radius:999px}
 .gbl-panel p{margin:0 0 16px;font-size:14px;color:#a0aec0}
 .gbl-chips{display:flex;flex-wrap:wrap;gap:8px}
 .gbl-chip{display:inline-flex;align-items:center;gap:6px;font-family:"Inter",sans-serif;font-size:13px;font-weight:600;color:#e2e8f0;text-decoration:none;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:8px 14px;transition:all .2s}
@@ -277,15 +284,22 @@ def build_locations(src, chennai, tn, area_url, by_area, hosp, photo_url):
 
     chen_chips = "".join(home_chip("chennai", a) for a in HOT + ZONES[:6] if ("chennai", a) in area_url)
     tn_chips = "".join(home_chip("tamil-nadu", a) for a in TOP_TN if ("tamil-nadu", a) in area_url)
+    state_panels = ""
+    for sdir, sname, dist_url, _areas in STATE_SUMMARY:
+        ds = [d for d in TOP_STATE.get(sdir, []) if d in dist_url]
+        chips = "".join('<a class="gbl-chip" href="%s">%s%s</a>' % (dist_url[d], PIN, esc(TOP_LABEL.get(d, d))) for d in ds)
+        state_panels += ('<div class="gbl-panel reveal"><h3>%s <small>%d DISTRICTS</small></h3><p>ICU, ALS, BLS and freezer box ambulance transfers to and from every district.</p>'
+                         '<div class="gbl-chips">%s</div><a class="gbl-more" href="/%s/">See all %d districts &rarr;</a></div>\n'
+                         % (esc(sname), len(dist_url), chips, sdir, len(dist_url)))
     home = f"""<!--GB-LOC--><style>{HOME_LOC_CSS}</style>
 <section id="locations">
-<div class="section-header reveal"><span class="section-eyebrow">Where We Serve</span><h2>Serving Chennai &amp; All of Tamil Nadu</h2><p>Ambulances on standby across every Chennai zone and every district headquarters in Tamil Nadu &mdash; tap your area to see the hospitals near you.</p></div>
+<div class="section-header reveal"><span class="section-eyebrow">Where We Serve</span><h2>Serving Tamil Nadu, Kerala, Karnataka, Andhra Pradesh &amp; Telangana</h2><p>Every Chennai zone, every Tamil Nadu district, and long-distance transfers across Kerala, Karnataka, Andhra Pradesh and Telangana &mdash; tap your area to get started.</p></div>
 <div class="gbl-wrap">
-<div class="gbl-stats reveal"><div class="gbl-stat"><b>{len(chennai)}</b><span>Chennai areas</span></div><div class="gbl-stat"><b>{len(tn)}</b><span>Tamil Nadu cities</span></div><div class="gbl-stat"><b>{hosp_round}</b><span>Hospitals covered</span></div><div class="gbl-stat"><b>24/7</b><span>Dispatch</span></div></div>
+<div class="gbl-stats reveal"><div class="gbl-stat"><b>{len(chennai)}</b><span>Chennai areas</span></div><div class="gbl-stat"><b>{len(tn)}</b><span>Tamil Nadu cities</span></div><div class="gbl-stat"><b>{hosp_round}</b><span>Hospitals covered</span></div><div class="gbl-stat"><b>{1 + len(STATE_SUMMARY)}</b><span>States served</span></div></div>
 <div class="gbl-panels">
 <div class="gbl-panel reveal"><h3>Chennai <small>{len(chennai)} AREAS</small></h3><p>Most-requested pickup areas across North, Central and South Chennai.</p><div class="gbl-chips">{chen_chips}</div><a class="gbl-more" href="/locations/#chennai">See all {len(chennai)} Chennai areas &rarr;</a></div>
 <div class="gbl-panel reveal"><h3>Tamil Nadu <small>{len(tn)} CITIES</small></h3><p>Long-distance, ICU and hospital-to-hospital transfers to every major city.</p><div class="gbl-chips">{tn_chips}</div><a class="gbl-more" href="/locations/#tamil-nadu">See all {len(tn)} cities &rarr;</a></div>
-</div>
+{state_panels}</div>
 <div class="gbl-cta reveal"><a class="gbl-btn" href="/locations/">Explore All Locations &rarr;</a></div>
 </div>
 </section><!--/GB-LOC-->"""
@@ -404,12 +418,13 @@ grps.forEach(function(g){g.classList.toggle('hide',!!q&&!g.querySelector('[data-
                       '<p>Every district, with a page for each town and area we serve.</p></div><span class="pill">%d districts</span></div>%s</section>'
                       % (sum(len(x[2]) for x in STATE_SUMMARY), states_sec))
     crumbs = [("Home", "/"), ("Locations", None)]
-    title = "Ambulance Service Locations in Chennai & Tamil Nadu | God Bless Ambulance"
-    desc = ("God Bless Ambulance serves %d Chennai areas and %d Tamil Nadu cities, covering %s hospitals. 24/7 ICU, ALS and BLS ambulances. Call %s."
+    title = "Ambulance Locations: Tamil Nadu, Kerala, Karnataka, AP & Telangana | God Bless"
+    desc = ("God Bless Ambulance serves %d Chennai areas, %d Tamil Nadu cities (%s hospitals), Kerala, Karnataka, Andhra Pradesh and Telangana. 24/7 ICU, ALS and BLS ambulances. Call %s."
             % (len(chennai), len(tn), hosp_round, PHONE_DISPLAY))
     ld = [crumb_ld(crumbs), {"@context": "https://schema.org", "@type": "EmergencyService", "name": "God Bless Ambulance Service",
                               "url": SITE + "/", "telephone": "+91-" + PHONE,
-                              "areaServed": [{"@type": "City", "name": "Chennai"}] + [{"@type": "City", "name": c} for c in sorted(tn)]}]
+                              "areaServed": [{"@type": "City", "name": "Chennai"}] + [{"@type": "City", "name": c} for c in sorted(tn)]
+                              + [{"@type": "State", "name": x[1]} for x in STATE_SUMMARY]}]
     lds = "".join('<script type="application/ld+json">%s</script>' % json.dumps(x, ensure_ascii=False, separators=(",", ":")) for x in ld)
     page_html = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -422,13 +437,13 @@ grps.forEach(function(g){g.classList.toggle('hide',!!q&&!g.querySelector('[data-
 <header class="top"><div class="in"><a class="brand" href="/">{LOGO}<span>GOD BLESS AMBULANCE<small>24/7 SERVICE</small></span></a>
 <nav><a href="/">Home</a><a href="/#services">Services</a><a class="on" href="/locations/">Locations</a><a href="/#contact">Contact</a></nav>
 <a class="call" href="tel:{PHONE}">&#128222; {PHONE_DISPLAY}</a></div></header>
-<section class="hero"><div class="in"><span class="eb">Where we serve</span><h1>Ambulance Service Across <em>Chennai</em> &amp; <em>Tamil Nadu</em></h1>
+<section class="hero"><div class="in"><span class="eb">Where we serve</span><h1>Ambulance Service Across <em>Tamil Nadu</em>, <em>Kerala</em>, <em>Karnataka</em>, <em>Andhra Pradesh</em> &amp; <em>Telangana</em></h1>
 <p>ICU, ALS, BLS and freezer box ambulances on standby 24/7. Find your area or city to see the hospitals we cover, then call once &mdash; we send the nearest available ambulance.</p>
-<div class="stats"><div class="st"><b>{len(chennai)}</b><span>Chennai areas</span></div><div class="st"><b>{len(tn)}</b><span>TN cities</span></div><div class="st"><b>{hosp_round}</b><span>Hospitals</span></div><div class="st"><b>24/7</b><span>Dispatch</span></div></div></div></section>
+<div class="stats"><div class="st"><b>{len(chennai)}</b><span>Chennai areas</span></div><div class="st"><b>{len(tn)}</b><span>TN cities</span></div><div class="st"><b>{hosp_round}</b><span>Hospitals</span></div><div class="st"><b>{1 + len(STATE_SUMMARY)}</b><span>States served</span></div></div></div></section>
 <div class="search"><div class="box"><span aria-hidden="true">&#128269;</span><input id="q" type="search" placeholder="Search area, city or hospital (e.g. Porur, Madurai, Apollo)" aria-label="Search locations">
 <div class="tabs"><a href="#chennai">Chennai</a><a href="#tamil-nadu">Tamil Nadu</a><a href="#states">Other states</a><a href="#hospitals">Hospitals</a></div></div></div>
 <main>
-<p class="none" id="none">No area or hospital matches your search. Call {PHONE_DISPLAY} &mdash; we cover all of Chennai and Tamil Nadu.</p>
+<p class="none" id="none">No area or hospital matches your search. Call {PHONE_DISPLAY} &mdash; we cover Tamil Nadu, Kerala, Karnataka, Andhra Pradesh and Telangana.</p>
 <section class="sec" id="chennai" data-sec><div class="sh"><div><h2>Chennai</h2><p>All 15 corporation zones and every locality, with the hospitals in each.</p></div><span class="pill">{len(chennai)} areas</span></div>
 <div data-grp><h3 class="sub">Greater Chennai Corporation zones</h3><div class="grid">{zones}</div></div>
 <div data-grp><h3 class="sub">High-demand pickup areas</h3><div class="grid">{hot}</div></div>
