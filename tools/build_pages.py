@@ -150,7 +150,7 @@ def page(path, title, desc, body, ld, crumbs, wa_text):
 </main>
 <footer><div class="in"><b>God Bless Ambulance Service</b><br>{esc(OFFICE)}<br>
 Phone: <a href="tel:{PHONE}">{PHONE_DISPLAY}</a> &middot; Open 24 hours, 7 days<br><br>
-<a href="/">Home</a> &middot; <a href="/#booking">Book an ambulance</a> &middot; <a href="/chennai/">Chennai areas</a> &middot; <a href="/tamil-nadu/">Tamil Nadu cities</a><br><br><span style="opacity:.75">Developed by <a href="https://thinkthroughtechnology.in" target="_blank" rel="noopener">Think Through Technology</a> &middot; <a href="https://thinkthroughtechnology.in" target="_blank" rel="noopener">thinkthroughtechnology.in</a></span></div></footer>
+<a href="/">Home</a> &middot; <a href="/#booking">Book an ambulance</a> &middot; <a href="/chennai/">Chennai areas</a> &middot; <a href="/tamil-nadu/">Tamil Nadu cities</a><br><a href="/kerala/">Kerala</a> &middot; <a href="/karnataka/">Karnataka</a> &middot; <a href="/andhra-pradesh/">Andhra Pradesh</a> &middot; <a href="/telangana/">Telangana</a><br><br><span style="opacity:.75">Developed by <a href="https://thinkthroughtechnology.in" target="_blank" rel="noopener">Think Through Technology</a> &middot; <a href="https://thinkthroughtechnology.in" target="_blank" rel="noopener">thinkthroughtechnology.in</a></span></div></footer>
 <div class="bar"><a class="btn red" href="tel:{PHONE}">&#128222; Call</a><a class="btn green" href="{esc(wa)}">WhatsApp</a></div>
 {MAP_JS}
 </body></html>
@@ -218,6 +218,7 @@ REFERRAL = {"Ariyalur": "Trichy", "Perambalur": "Trichy", "Pudukkottai": "Trichy
 DIST_CHENNAI_AREAS = {"Chengalpattu": ["Chengalpattu", "Tambaram", "Pallavaram", "Chromepet", "Guduvanchery", "Maraimalai Nagar",
                                        "Singaperumalkoil", "Kelambakkam", "Urapakkam", "Perungalathur", "Vandalur", "Kovalam"]}
 CITY_TOWNS = {}
+STATE_SUMMARY = []
 
 # ---------------------------------------------------------------- locations
 ZONES = ["Thiruvottiyur", "Manali", "Madhavaram", "Tondiarpet", "Royapuram", "Thiru-Vi-Ka Nagar", "Ambattur", "Anna Nagar",
@@ -389,6 +390,19 @@ footer{background:#0f172a;color:#a0aec0;padding:30px 20px 100px;font-size:14px}f
     js = """<script>(function(){var i=document.getElementById('q');if(!i)return;var items=[].slice.call(document.querySelectorAll('[data-q]')),grps=[].slice.call(document.querySelectorAll('[data-grp]')),secs=[].slice.call(document.querySelectorAll('[data-sec]')),none=document.getElementById('none');
 i.addEventListener('input',function(){var q=i.value.toLowerCase().trim(),any=false;items.forEach(function(e){var ok=!q||e.getAttribute('data-q').indexOf(q)>=0;e.classList.toggle('hide',!ok);if(ok&&q)any=true;});
 grps.forEach(function(g){g.classList.toggle('hide',!!q&&!g.querySelector('[data-q]:not(.hide)'));});secs.forEach(function(s){s.classList.toggle('hide',!!q&&!s.querySelector('[data-q]:not(.hide)'));});none.style.display=q&&!any?'block':'none';});})();</script>"""
+    states_sec = ""
+    for sdir, sname, dist_url, area_urls in STATE_SUMMARY:
+        dcards = "".join(
+            '<a class="lc" href="%s" data-q="%s"><span class="lc-h"><span class="lc-pin">%s</span><b>%s</b></span>'
+            '<span class="lc-n">%d areas</span><span class="lc-t">%s</span><span class="lc-go">View district &rarr;</span></a>'
+            % (u, esc((d + " " + sname + " " + " ".join(a for a, _ in area_urls[d])).lower()), PIN, esc(d), len(area_urls[d]),
+               esc(" · ".join(re.sub(r"\s*\(.*?\)", "", a) for a, _ in area_urls[d][:3]))) for d, u in dist_url.items())
+        states_sec += ('<div data-grp><h3 class="sub"><a href="/%s/" style="text-decoration:none">%s</a> &middot; %d districts</h3><div class="grid">%s</div></div>'
+                       % (sdir, esc(sname), len(dist_url), dcards))
+    if states_sec:
+        states_sec = ('<section class="sec" id="states" data-sec><div class="sh"><div><h2>Kerala, Karnataka, Andhra Pradesh &amp; Telangana</h2>'
+                      '<p>Every district, with a page for each town and area we serve.</p></div><span class="pill">%d districts</span></div>%s</section>'
+                      % (sum(len(x[2]) for x in STATE_SUMMARY), states_sec))
     crumbs = [("Home", "/"), ("Locations", None)]
     title = "Ambulance Service Locations in Chennai & Tamil Nadu | God Bless Ambulance"
     desc = ("God Bless Ambulance serves %d Chennai areas and %d Tamil Nadu cities, covering %s hospitals. 24/7 ICU, ALS and BLS ambulances. Call %s."
@@ -412,7 +426,7 @@ grps.forEach(function(g){g.classList.toggle('hide',!!q&&!g.querySelector('[data-
 <p>ICU, ALS, BLS and freezer box ambulances on standby 24/7. Find your area or city to see the hospitals we cover, then call once &mdash; we send the nearest available ambulance.</p>
 <div class="stats"><div class="st"><b>{len(chennai)}</b><span>Chennai areas</span></div><div class="st"><b>{len(tn)}</b><span>TN cities</span></div><div class="st"><b>{hosp_round}</b><span>Hospitals</span></div><div class="st"><b>24/7</b><span>Dispatch</span></div></div></div></section>
 <div class="search"><div class="box"><span aria-hidden="true">&#128269;</span><input id="q" type="search" placeholder="Search area, city or hospital (e.g. Porur, Madurai, Apollo)" aria-label="Search locations">
-<div class="tabs"><a href="#chennai">Chennai</a><a href="#tamil-nadu">Tamil Nadu</a><a href="#hospitals">Hospitals</a></div></div></div>
+<div class="tabs"><a href="#chennai">Chennai</a><a href="#tamil-nadu">Tamil Nadu</a><a href="#states">Other states</a><a href="#hospitals">Hospitals</a></div></div></div>
 <main>
 <p class="none" id="none">No area or hospital matches your search. Call {PHONE_DISPLAY} &mdash; we cover all of Chennai and Tamil Nadu.</p>
 <section class="sec" id="chennai" data-sec><div class="sh"><div><h2>Chennai</h2><p>All 15 corporation zones and every locality, with the hospitals in each.</p></div><span class="pill">{len(chennai)} areas</span></div>
@@ -421,11 +435,12 @@ grps.forEach(function(g){g.classList.toggle('hide',!!q&&!g.querySelector('[data-
 <h3 class="sub">All Chennai areas A&ndash;Z</h3><nav class="aznav" aria-label="Jump to letter">{az_nav}</nav><div class="azwrap">{az}</div></section>
 <section class="sec" id="tamil-nadu" data-sec><div class="sh"><div><h2>Tamil Nadu</h2><p>Every district headquarters, plus Hosur and Kumbakonam &mdash; long-distance and ICU transfers to and from Chennai.</p></div><span class="pill">{len(tn)} cities</span></div>
 <div data-grp><div class="grid">{tn_cards}{extra}</div></div></section>
+{states_sec}
 <section class="sec" id="hospitals" data-sec><div class="sh"><div><h2>Major hospitals</h2><p>Regular pickups, discharges and inter-hospital transfers.</p></div><span class="pill">Hospital transfers</span></div>
 <div data-grp><div class="mgrid">{mh}</div></div></section>
 <div class="band"><div><h2>Need an ambulance now?</h2><p>One call &mdash; we confirm the ambulance type and dispatch immediately.</p></div><div class="acts"><a href="tel:{PHONE}">&#128222; Call {PHONE_DISPLAY}</a><a class="wa" href="https://wa.me/{WA}?text={quote('Hello, I need an ambulance.')}">WhatsApp</a><a href="/#booking">Book online</a></div></div>
 </main>
-<footer><div class="in"><b style="color:#fff">God Bless Ambulance Service</b><br>{esc(OFFICE)}<br>Phone: <a href="tel:{PHONE}">{PHONE_DISPLAY}</a> &middot; Open 24 hours, 7 days<br><br><a href="/">Home</a> &middot; <a href="/#booking">Book an ambulance</a> &middot; <a href="/chennai/">Chennai areas</a> &middot; <a href="/tamil-nadu/">Tamil Nadu cities</a><br><br><span style="opacity:.75">Developed by <a href="https://thinkthroughtechnology.in" target="_blank" rel="noopener">Think Through Technology</a> &middot; <a href="https://thinkthroughtechnology.in" target="_blank" rel="noopener">thinkthroughtechnology.in</a></span></div></footer>
+<footer><div class="in"><b style="color:#fff">God Bless Ambulance Service</b><br>{esc(OFFICE)}<br>Phone: <a href="tel:{PHONE}">{PHONE_DISPLAY}</a> &middot; Open 24 hours, 7 days<br><br><a href="/">Home</a> &middot; <a href="/#booking">Book an ambulance</a> &middot; <a href="/chennai/">Chennai areas</a> &middot; <a href="/tamil-nadu/">Tamil Nadu cities</a><br><a href="/kerala/">Kerala</a> &middot; <a href="/karnataka/">Karnataka</a> &middot; <a href="/andhra-pradesh/">Andhra Pradesh</a> &middot; <a href="/telangana/">Telangana</a><br><br><span style="opacity:.75">Developed by <a href="https://thinkthroughtechnology.in" target="_blank" rel="noopener">Think Through Technology</a> &middot; <a href="https://thinkthroughtechnology.in" target="_blank" rel="noopener">thinkthroughtechnology.in</a></span></div></footer>
 <div class="bar"><a href="tel:{PHONE}">&#128222; Call</a><a class="wa" href="https://wa.me/{WA}">WhatsApp</a></div>
 {js}</body></html>
 """
@@ -718,6 +733,13 @@ def build():
                 f'<section class="card"><h2>{len(data)} {"areas" if rdir == "chennai" else "cities"}</h2><div class="chips">{chips}</div></section>')
         write(path, page(path, title, desc, body, [crumb_ld(crumbs)], crumbs, "Hello, I need an ambulance."))
         urls.append((SITE + path, "0.9"))
+
+    # ---- Kerala, Karnataka, Andhra Pradesh, Telangana
+    import sys as _sys
+    _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import states_build
+    global STATE_SUMMARY
+    STATE_SUMMARY = states_build.build_states(_sys.modules[__name__], urls)
 
     # ---- locations page + crisp home section
     home_loc = build_locations(src, chennai, tn, area_url, by_area, hosp, photo_url)
